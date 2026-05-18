@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  MODERATOR
+  FINANCE
+  ADMIN
+}
+
+enum OrderStatus {
+  DRAFT
+  PENDING
+  IN_REVIEW
+  COMPLETED
+  CANCELED
+}
+
+enum MessageAuthorType {
+  USER
+  SUPPORT
+  SYSTEM
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+}
+
+model User {
+  id              String             @id @default(cuid())
+  email           String             @unique
+  passwordHash    String
+  name            String
+  phone           String?
+  telegram        String?
+  role            Role               @default(USER)
+  rating          Int                @default(0)
+  turnoverUsd     Decimal            @default(0) @db.Decimal(18, 2)
+  lastLoginAt     DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  paymentDetails  SavedPaymentDetail[]
+  orders          Order[]
+  supportTickets  SupportTicket[]
+  supportMessages SupportMessage[]
+}
+
+model PaymentMethod {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  titleRu       String
+  titleEn       String
+  type          String
+  enabled       Boolean  @default(true)
+  descriptionRu String?
+  descriptionEn String?
+  icon          String?
+  isCrypto      Boolean  @default(false)
+  network       String?
+  address       String?
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model SavedPaymentDetail {
+  id              String   @id @default(cuid())
+  label           String
+  valueMasked     String
+  paymentMethodId String
+  userId          String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Order {
+  id                  String      @id @default(cuid())
+  publicId            String      @unique
+  status              OrderStatus @default(PENDING)
+  sourceMethodId      String
+  destinationMethodId String
+  sourceAmount        Decimal     @db.Decimal(18, 4)
+  destinationAmount   Decimal     @db.Decimal(18, 4)
+  rateBase            Decimal     @db.Decimal(18, 6)
+  rateAdjusted        Decimal     @db.Decimal(18, 6)
+  discountPercent     Decimal     @db.Decimal(6, 2)
+  sourceDetails       String
+  destinationDetails  String
+  contact             String
+  note                String?
+  paymentAddress      String?
+  paymentNetwork      String?
+  paymentTxId         String?     @unique
+  paymentDetectedAt   DateTime?
+  isGuest             Boolean     @default(true)
+  userId              String?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  user                User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model SupportMessage {
+  id         String            @id @default(cuid())
+  sessionId  String
+  ticketId   String?
+  content    String
+  authorType MessageAuthorType
+  userId     String?
+  createdAt  DateTime          @default(now())
+  ticket     SupportTicket?    @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  user       User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model SupportTicket {
+  id            String              @id @default(cuid())
+  publicId      String              @unique
+  sessionId     String              @unique
+  title         String              @default("Новое обращение")
+  status        SupportTicketStatus @default(OPEN)
+  userId        String?
+  lastMessageAt DateTime            @default(now())
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  messages      SupportMessage[]
+  user          User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model SiteSetting {
+  id                    Int      @id @default(1)
+  siteName              String   @default("Obmen")
+  supportButtonTextRu   String   @default("Поддержка")
+  supportButtonTextEn   String   @default("Support")
+  supportOnline         Boolean  @default(true)
+  rapiraPair            String   @default("USDT/RUB")
+  rateAdjustmentPercent Decimal  @default(0) @db.Decimal(6, 2)
+  defaultTheme          String   @default("dark")
+  telegramUrl           String?
+  whatsappUrl           String?
+  instagramUrl          String?
+  discordUrl            String?
+  tiktokUrl             String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model AddressSubscription {
+  id             String   @id @default(cuid())
+  provider       String   @default("tatum")
+  network        String
+  address        String
+  subscriptionId String?  @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([provider, network, address])
+}

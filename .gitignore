@@ -1,0 +1,16 @@
+node_modules
+dist
+.client-temp
+server/generated
+server/prisma/dev.db
+
+.env
+.env.local
+.env.production
+
+.vscode
+.idea
+.cursor
+.windsurf
+.DS_Store
+*.log
